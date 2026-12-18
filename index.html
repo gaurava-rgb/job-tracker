@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Job Tracker</title>
+<style>
+  :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#6b7280; --faint:#9ca3af; --border:#e5e7eb; --accent:#4f46e5; --warn-bg:#fef3c7; --warn:#92400e; --ok-bg:#dcfce7; --ok:#166534; --bad-bg:#fee2e2; --bad:#991b1b; --info-bg:#e0e7ff; --info:#3730a3; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f0f12; --card:#18181c; --text:#ececf1; --muted:#a1a1aa; --faint:#71717a; --border:#2a2a31; --accent:#818cf8; --warn-bg:#3b2f0b; --warn:#fcd34d; --ok-bg:#0f2e1b; --ok:#86efac; --bad-bg:#3a1414; --bad:#fca5a5; --info-bg:#1e1b4b; --info:#c7d2fe; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:1400px; margin:0 auto; padding:20px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .hidden { display:none !important; }
+  input, select, button { font:inherit; color:inherit; }
+  input[type=text], input[type=email], input[type=password], input[type=date], select { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:6px 8px; }
+  button { cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:6px; padding:6px 12px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:16px 0 12px; }
+  .tab { background:none; border:none; border-bottom:2px solid transparent; border-radius:0; padding:8px 14px; color:var(--muted); font-weight:500; }
+  .tab.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+  .tab .n { color:var(--faint); margin-left:4px; }
+  .filters { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:12px; }
+  .filters label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  .bar { display:flex; gap:10px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; white-space:nowrap; position:sticky; top:0; background:var(--card); }
+  td a { color:var(--accent); text-decoration:none; }
+  td a:hover { text-decoration:underline; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap; }
+  .s-found { background:var(--info-bg); color:var(--info); }
+  .s-to_apply { background:var(--warn-bg); color:var(--warn); }
+  .s-applied, .s-interviewing, .s-offer { background:var(--ok-bg); color:var(--ok); }
+  .s-rejected, .s-skipped { background:var(--bad-bg); color:var(--bad); }
+  .flag { background:var(--warn-bg); color:var(--warn); }
+  .muted { color:var(--muted); }
+  .faint { color:var(--faint); }
+  .nowrap { white-space:nowrap; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--faint); }
+  .dot.on { background:#22c55e; }
+  .msg { padding:10px 12px; border-radius:8px; margin:10px 0; font-size:13px; }
+  .msg.ok { background:var(--ok-bg); color:var(--ok); }
+  .msg.err { background:var(--bad-bg); color:var(--bad); }
+  .login { max-width:380px; margin:80px auto; }
+  .login form { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:10px; }
+  .tablewrap { overflow:auto; max-height:72vh; }
+</style>
+</head>
+<body>
+<div id="login" class="login card hidden">
+  <h1>Job Tracker</h1>
+  <div class="sub">Sign in to see your pipeline. It reads live from Supabase.</div>
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="primary" type="submit">Sign in</button>
+    <button type="button" id="signupBtn">First time? Create account</button>
+  </form>
+  <div id="loginMsg"></div>
+</div>
+
+<div id="app" class="wrap hidden">
+  <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap">
+    <div>
+      <h1>Job Tracker</h1>
+      <div class="sub">Live from Supabase. Newest posting first; no-date jobs last.
+        Date labels: <b>date_old_maybe_unverified</b> = posted 46–365 days ago, <b>date_unverified</b> = no posting date.</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span class="live"><span id="liveDot" class="dot"></span><span id="liveText">connecting…</span></span>
+      <button id="refreshBtn">Refresh</button>
+      <button id="logoutBtn">Sign out</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="filters">
+    <label>Search<input type="text" id="q" placeholder="Company or title"></label>
+    <label>Role<select id="role"><option value="">All</option></select></label>
+    <label>Workplace<select id="work"><option value="">All</option></select></label>
+    <label>Visa<select id="visa"><option value="">All</option></select></label>
+    <label>Date check<select id="dflag">
+      <option value="">All</option><option value="ok">Posted within 45 days</option>
+      <option value="date_old_maybe_unverified">date_old_maybe_unverified</option>
+      <option value="date_unverified">date_unverified</option></select></label>
+    <label>Source<select id="source"><option value="">All</option></select></label>
+    <label>Status<select id="status"><option value="">All</option></select></label>
+    <label>Posted after<input type="date" id="after"></label>
+    <button id="clearBtn">Clear filters</button>
+  </div>
+
+  <div class="bar">
+    <b id="pickCount">0 ticked</b>
+    <button class="primary" id="sendBtn" disabled>Send to Chief (To be applied)</button>
+    <button id="unsendBtn" disabled>Move back to Found</button>
+    <button id="clearPicksBtn">Clear ticks</button>
+    <span class="muted" id="shownCount"></span>
+  </div>
+  <div id="flash"></div>
+
+  <div class="card" style="padding:0">
+    <div class="tablewrap">
+      <table>
+        <thead><tr id="head"></tr></thead>
+        <tbody id="body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="pager">
+    <button id="prevBtn">Prev</button><span id="pageInfo" class="muted"></span><button id="nextBtn">Next</button>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://krpesxpqjdciitnkabun.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_cQCLC-iMP3uoJXcQeO5uvA_7UPa5X20';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAGE = 100;
+const STAGES = [
+  { k:'all', l:'All', f:() => true },
+  { k:'todo', l:'To be applied', f:r => r.status === 'to_apply' },
+  { k:'applied', l:'Applied', f:r => r.status === 'applied' },
+];
+const COLS = [
+  { k:'pick', l:'' },
+  { k:'company', l:'Company' },
+  { k:'title', l:'Title' },
+  { k:'status', l:'Status' },
+  { k:'posted', l:'Posted' },
+  { k:'location', l:'Location' },
+  { k:'roles', l:'Role group' },
+  { k:'salary', l:'Salary' },
+  { k:'visa', l:'Visa' },
+  { k:'fit', l:'Fit' },
+  { k:'applied', l:'Applied' },
+  { k:'source', l:'Source' },
+];
+
+let rows = [], stage = 'all', page = 0, sort = { k:'posted', dir:-1 };
+const picks = new Set(JSON.parse(localStorage.getItem('jt_picks') || '[]'));
+const savePicks = () => localStorage.setItem('jt_picks', JSON.stringify([...picks]));
+
+function flash(text, kind='ok') { $('flash').innerHTML = `<div class="msg ${kind}">${esc(text)}</div>`; setTimeout(() => $('flash').innerHTML = '', 6000); }
+
+async function load() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('pipeline_view').select('*').order('pipeline_id').range(from, from + 999);
+    if (error) { flash('Could not load: ' + error.message, 'err'); return; }
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  rows = all;
+  for (const id of [...picks]) if (!rows.some(r => r.pipeline_id === id)) picks.delete(id);
+  savePicks(); fillFilters(); render();
+}
+
+function fillFilters() {
+  const opts = (id, vals) => {
+    const el = $(id), cur = el.value;
+    el.innerHTML = '<option value="">All</option>' + [...new Set(vals.filter(Boolean))].sort().map(v => `<option>${esc(v)}</option>`).join('');
+    el.value = cur;
+  };
+  opts('role', rows.flatMap(r => (r.matched_roles || '').split(';').map(s => s.trim())));
+  opts('work', rows.map(r => r.workplace_type));
+  opts('visa', rows.map(r => r.visa_note));
+  opts('source', rows.map(r => r.source));
+  opts('status', rows.map(r => r.status));
+}
+
+function filtered() {
+  const q = $('q').value.trim().toLowerCase(), role = $('role').value, work = $('work').value, visa = $('visa').value,
+        df = $('dflag').value, src = $('source').value, st = $('status').value, after = $('after').value;
+  const sf = STAGES.find(s => s.k === stage).f;
+  let out = rows.filter(r => sf(r)
+    && (!q || (r.company + ' ' + r.title).toLowerCase().includes(q))
+    && (!role || (r.matched_roles || '').split(';').map(s => s.trim()).includes(role))
+    && (!work || r.workplace_type === work) && (!visa || r.visa_note === visa)
+    && (!df || (r.date_flag || 'ok') === df) && (!src || r.source === src) && (!st || r.status === st)
+    && (!after || (r.date_posted && r.date_posted >= after)));
+  const key = { company:r=>r.company, title:r=>r.title, status:r=>r.status, posted:r=>r.date_posted, location:r=>r.location,
+                roles:r=>r.matched_roles, salary:r=>r.salary, visa:r=>r.visa_note, fit:r=>r.legacy_fit_score, applied:r=>r.date_applied, source:r=>r.source }[sort.k];
+  if (key) out.sort((a, b) => {
+    const x = key(a), y = key(b);
+    if (x == null || x === '') return (y == null || y === '') ? 0 : 1;   // blanks always last
+    if (y == null || y === '') return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+  });
+  return out;
+}
+
+function render() {
+  $('tabs').innerHTML = STAGES.map(s => `<button class="tab ${s.k === stage ? 'on' : ''}" data-stage="${s.k}">${s.l}<span class="n">${rows.filter(s.f).length}</span></button>`).join('');
+  const list = filtered();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  if (page >= pages) page = pages - 1;
+  const shown = list.slice(page * PAGE, page * PAGE + PAGE);
+  $('head').innerHTML = COLS.map(c => c.k === 'pick'
+      ? `<th><input type="checkbox" id="pickAll" title="Tick all on this page"></th>`
+      : `<th data-sort="${c.k}">${c.l}${sort.k === c.k ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('');
+  $('body').innerHTML = shown.length ? shown.map(r => `<tr>
+      <td><input type="checkbox" data-pick="${r.pipeline_id}" ${picks.has(r.pipeline_id) ? 'checked' : ''}></td>
+      <td><b>${esc(r.company)}</b></td>
+      <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}<div class="faint">#${r.pipeline_id}${r.department ? ' · ' + esc(r.department) : ''}</div></td>
+      <td><span class="pill s-${esc(r.status)}">${esc(r.status === 'to_apply' ? 'to apply' : r.status)}</span></td>
+      <td class="nowrap">${r.date_posted ? esc(r.date_posted) : '<span class="faint">no date</span>'}${r.date_flag ? `<div style="margin-top:3px"><span class="pill flag">${esc(r.date_flag)}</span></div>` : ''}</td>
+      <td>${esc(r.location)}${r.workplace_type ? `<div class="faint">${esc(r.workplace_type)}</div>` : ''}</td>
+      <td>${esc(r.matched_roles)}</td>
+      <td>${esc((r.salary || '').slice(0, 60))}</td>
+      <td>${esc(r.visa_note)}</td>
+      <td>${r.legacy_fit_score ?? ''}</td>
+      <td class="nowrap">${esc(r.date_applied)}</td>
+      <td>${esc(r.source)}</td></tr>`).join('')
+    : `<tr><td colspan="${COLS.length}" class="muted">No jobs match these filters.</td></tr>`;
+  $('pickAll').checked = shown.length > 0 && shown.every(r => picks.has(r.pipeline_id));
+  $('pageInfo').textContent = `Page ${page + 1} of ${pages}`;
+  $('shownCount').textContent = `${list.length} jobs`;
+  const n = picks.size;
+  $('pickCount').textContent = `${n} ticked`;
+  $('sendBtn').disabled = !rows.some(r => picks.has(r.pipeline_id) && r.status === 'found');
+  $('unsendBtn').disabled = !rows.some(r => picks.has(r.pipeline_id) && r.status === 'to_apply');
+}
+
+async function setStatus(from, to) {
+  const ids = rows.filter(r => picks.has(r.pipeline_id) && r.status === from).map(r => r.pipeline_id);
+  if (!ids.length) return;
+  const { data, error } = await sb.from('pipeline').update({ status: to }).in('pipeline_id', ids).eq('status', from).select('pipeline_id');
+  if (error) return flash('Could not save: ' + error.message, 'err');
+  data.forEach(d => picks.delete(d.pipeline_id)); savePicks();
+  flash(to === 'to_apply'
+    ? `Sent ${data.length} job${data.length === 1 ? '' : 's'} to Chief. They're in "To be applied"; Chief will queue them in Tsenta.`
+    : `Moved ${data.length} job${data.length === 1 ? '' : 's'} back to Found.`);
+  await load();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-stage],[data-sort]');
+  if (t?.dataset.stage) { stage = t.dataset.stage; page = 0; render(); }
+  else if (t?.dataset.sort) { const k = t.dataset.sort; sort = sort.k === k ? { k, dir: -sort.dir } : { k, dir: k === 'posted' || k === 'fit' || k === 'applied' ? -1 : 1 }; render(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.pick) { const id = +e.target.dataset.pick; e.target.checked ? picks.add(id) : picks.delete(id); savePicks(); render(); }
+  else if (e.target.id === 'pickAll') {
+    const list = filtered().slice(page * PAGE, page * PAGE + PAGE);
+    list.forEach(r => e.target.checked ? picks.add(r.pipeline_id) : picks.delete(r.pipeline_id)); savePicks(); render();
+  }
+});
+['q','role','work','visa','dflag','source','status','after'].forEach(id => $(id).addEventListener('input', () => { page = 0; render(); }));
+$('clearBtn').onclick = () => { ['q','role','work','visa','dflag','source','status','after'].forEach(id => $(id).value = ''); page = 0; render(); };
+$('prevBtn').onclick = () => { if (page > 0) { page--; render(); } };
+$('nextBtn').onclick = () => { page++; render(); };
+$('sendBtn').onclick = () => setStatus('found', 'to_apply');
+$('unsendBtn').onclick = () => setStatus('to_apply', 'found');
+$('clearPicksBtn').onclick = () => { picks.clear(); savePicks(); render(); };
+$('refreshBtn').onclick = load;
+$('logoutBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+let channel = null, poll = null;
+function goLive() {
+  channel = sb.channel('pipeline-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'pipeline' }, () => { clearTimeout(window._lt); window._lt = setTimeout(load, 800); })
+    .subscribe(s => { const on = s === 'SUBSCRIBED'; $('liveDot').classList.toggle('on', on); $('liveText').textContent = on ? 'live' : 'reconnecting…'; });
+  poll = setInterval(load, 5 * 60 * 1000);            // safety net
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}
+
+async function showApp() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); await load(); goLive(); }
+function showLogin(msg) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); if (msg) $('loginMsg').innerHTML = msg; }
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) return $('loginMsg').innerHTML = `<div class="msg err">${esc(error.message)}</div>`;
+  showApp();
+};
+$('signupBtn').onclick = async () => {
+  const email = $('email').value.trim(), password = $('password').value;
+  if (!email || password.length < 8) return $('loginMsg').innerHTML = `<div class="msg err">Enter your email and a password of 8+ characters first.</div>`;
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
+  if (error) return $('loginMsg').innerHTML = `<div class="msg err">${esc(error.message)}</div>`;
+  if (data.session) return showApp();
+  $('loginMsg').innerHTML = `<div class="msg ok">Account created. Tell Chief so it can confirm your account, then sign in here.</div>`;
+};
+
+const { data: { session } } = await sb.auth.getSession();
+session ? showApp() : showLogin();
+</script>
+</body>
+</html>
