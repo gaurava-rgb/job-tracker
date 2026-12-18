@@ -102,6 +102,7 @@
       <option value="date_unverified">date_unverified</option></select></label>
     <label>Source<select id="source"><option value="">All</option></select></label>
     <label>Status<select id="status"><option value="">All</option></select></label>
+    <label>Age<select id="age"><option value="90">Last 90 days</option><option value="365">Last 365 days</option><option value="">Any age</option></select></label>
     <label>Posted after<input type="date" id="after"></label>
     <button id="clearBtn">Clear filters</button>
   </div>
@@ -215,11 +216,19 @@ function fillFilters() {
   opts('status', rows.map(r => r.status));
 }
 
+// Age window applies to jobs not yet acted on (found / archived); no-date jobs always show (flagged date_unverified).
+function ageOk(r) {
+  const days = +$('age').value;
+  if (!days || !r.date_posted || !['found', 'archived'].includes(r.status)) return true;
+  const cut = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  return r.date_posted >= cut;
+}
+
 function filtered() {
   const q = $('q').value.trim().toLowerCase(), role = $('role').value, work = $('work').value, visa = $('visa').value,
         df = $('dflag').value, src = $('source').value, st = $('status').value, after = $('after').value;
   const sf = STAGES.find(s => s.k === stage).f;
-  let out = rows.filter(r => sf(r)
+  let out = rows.filter(r => sf(r) && ageOk(r)
     && (!q || (r.company + ' ' + r.title).toLowerCase().includes(q))
     && (!role || (r.matched_roles || '').split(';').map(s => s.trim()).includes(role))
     && (!work || r.workplace_type === work) && (!visa || r.visa_note === visa)
@@ -237,7 +246,7 @@ function filtered() {
 }
 
 function render() {
-  $('tabs').innerHTML = STAGES.map(s => `<button class="tab ${s.k === stage ? 'on' : ''}" data-stage="${s.k}">${s.l}<span class="n">${rows.filter(s.f).length}</span></button>`).join('');
+  $('tabs').innerHTML = STAGES.map(s => `<button class="tab ${s.k === stage ? 'on' : ''}" data-stage="${s.k}">${s.l}<span class="n">${rows.filter(r => s.f(r) && ageOk(r)).length}</span></button>`).join('');
   const list = filtered();
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (page >= pages) page = pages - 1;
@@ -384,8 +393,8 @@ document.addEventListener('change', e => {
     list.forEach(r => e.target.checked ? picks.add(r.pipeline_id) : picks.delete(r.pipeline_id)); savePicks(); render();
   }
 });
-['q','role','work','visa','dflag','source','status','after'].forEach(id => $(id).addEventListener('input', () => { page = 0; cur = 0; render(); }));
-$('clearBtn').onclick = () => { ['q','role','work','visa','dflag','source','status','after'].forEach(id => $(id).value = ''); page = 0; render(); };
+['q','role','work','visa','dflag','source','status','after','age'].forEach(id => $(id).addEventListener('input', () => { page = 0; cur = 0; render(); }));
+$('clearBtn').onclick = () => { ['q','role','work','visa','dflag','source','status','after'].forEach(id => $(id).value = ''); $('age').value = '90'; page = 0; render(); };
 $('prevBtn').onclick = () => { if (page > 0) { page--; cur = 0; render(); } };
 $('nextBtn').onclick = () => { page++; cur = 0; render(); };
 $('sendBtn').onclick = () => setStatus('found', 'to_apply');
