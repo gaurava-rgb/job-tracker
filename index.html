@@ -131,9 +131,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const PAGE = 100;
 const STAGES = [
   { k:'all', l:'All', f:() => true },
-  { k:'pending', l:'Pending', f:r => r.status !== 'to_apply' && r.status !== 'applied' },
+  { k:'pending', l:'Pending', f:r => r.status === 'found' },
   { k:'todo', l:'To be applied', f:r => r.status === 'to_apply' },
   { k:'applied', l:'Applied', f:r => r.status === 'applied' },
+  { k:'rejected', l:'Rejected', f:r => r.status === 'rejected' },
 ];
 const COLS = [
   { k:'pick', l:'' },
